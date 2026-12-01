@@ -1,7 +1,7 @@
 // Uruchamiany z GitHub Actions co ~10 min (.github/workflows/reminders.yml).
 // MODE=run (domyślnie) | test (testowe powiadomienie) | sync (natychmiastowa synchronizacja Kalendarza Google)
 import { cert, initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { syncCalendars } from "./gcal.mjs";
 import { addDaysYmd, DAY, hasWork, plan, quiet, warsawNow } from "./lib.mjs";
@@ -106,11 +106,17 @@ if (hasWork(shopping, tasks, now.date, deadlines)) {
   console.log("Nic do wysłania.");
 }
 
-// Porządki raz dziennie (o 7:xx): zrobione zadania starsze niż 30 dni.
+// Porządki raz dziennie (o 7:xx): zrobione zadania starsze niż 30 dni oraz plan posiłków starszy niż 14 dni.
 if (now.hour === 7) {
   const old = await db.collection("tasks").where("done", "==", true).get();
   const cutoff = Date.now() - 30 * DAY;
   const stale = old.docs.filter((d) => (d.data().doneAt?.toMillis?.() ?? Infinity) < cutoff);
-  await Promise.allSettled(stale.map((d) => d.ref.delete()));
-  console.log(`Usunięto starych zadań: ${stale.length}`);
+  const oldMeals = await db.collection("mealplan")
+    .where(FieldPath.documentId(), "<", addDaysYmd(now.date, -14))
+    .get();
+  await Promise.allSettled([
+    ...stale.map((d) => d.ref.delete()),
+    ...oldMeals.docs.map((d) => d.ref.delete()),
+  ]);
+  console.log(`Usunięto starych zadań: ${stale.length}, starych dni planu posiłków: ${oldMeals.size}`);
 }

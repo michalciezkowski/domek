@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { login, logout, useSession } from "./session";
 import Calendar, { CalendarSubTab } from "./Calendar";
+import Food from "./Food";
 import Notes from "./Notes";
 import Settings from "./Settings";
 import Shopping from "./Shopping";
@@ -11,14 +12,15 @@ import "./stage2.css";
 import "./stage3.css";
 import "./stage4.css";
 import "./stage5.css";
+import "./stage6.css";
 
 const TABS = [
-  { id: "today", label: "Dziś", hint: "" },
-  { id: "shopping", label: "Zakupy", hint: "" },
-  { id: "tasks", label: "Zadania", hint: "" },
-  { id: "calendar", label: "Kalendarz", hint: "" },
-  { id: "food", label: "Jedzenie", hint: "Przepisy i plan posiłków (etap 6)." },
-  { id: "notes", label: "Notatki", hint: "" },
+  { id: "today", label: "Dziś" },
+  { id: "shopping", label: "Zakupy" },
+  { id: "tasks", label: "Zadania" },
+  { id: "calendar", label: "Kalendarz" },
+  { id: "food", label: "Jedzenie" },
+  { id: "notes", label: "Notatki" },
 ] as const;
 
 type BottomTabId = (typeof TABS)[number]["id"];
@@ -83,7 +85,6 @@ export default function App() {
   const heading = route.view === "settings"
     ? "Ustawienia"
     : TABS.find((t) => t.id === route.view)!.label;
-  const currentTab = TABS.find((t) => t.id === route.view);
 
   return (
     <div className="shell">
@@ -115,9 +116,9 @@ export default function App() {
               onNavigate={navigate}
             />
           )
+          : route.view === "food" ? <Food />
           : route.view === "notes" ? <Notes />
-          : route.view === "settings" ? <Settings />
-          : <p className="empty">{currentTab?.hint}</p>}
+          : <Settings />}
       </main>
       <nav className="tabs" aria-label="Główna nawigacja">
         {TABS.map((t) => (

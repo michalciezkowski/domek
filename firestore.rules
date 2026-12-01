@@ -77,10 +77,21 @@ service cloud.firestore {
         && resource.data.get('createdBy', '') == request.auth.token.email;
     }
 
+    // Przepisy: tworzą i edytują domownicy, usuwa wyłącznie autor przepisu.
+    match /recipes/{docId} {
+      allow read: if isMember();
+      allow create: if isMember()
+        && request.resource.data.get('createdBy', '') == request.auth.token.email;
+      allow update: if isMember()
+        && request.resource.data.get('createdBy', '') == resource.data.get('createdBy', '');
+      allow delete: if isMember()
+        && resource.data.get('createdBy', '') == request.auth.token.email;
+    }
+
     // Pozostałe wspólne kolekcje domu: dostęp dla członków.
     match /{col}/{doc=**} {
       allow read, write: if isMember() && col in [
-        'shopping', 'recipes', 'mealplan'
+        'shopping', 'mealplan'
       ];
     }
 

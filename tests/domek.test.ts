@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { catKey, guess } from "../src/categories.ts";
 import { canCompleteTask, canDeleteTask } from "../src/taskRules.ts";
 import { addYearsYmd, deadlineBadge } from "../src/deadlineUtils.ts";
+import { extractKcalPer100g, kcalPerServing, mondayOfWeek, parseIngredientLine } from "../src/foodUtils.ts";
 import { clip, hasWork, plan, quiet, warsawNow } from "../scripts/lib.mjs";
 import { minusOneDay, normalizeEvents, sortEvents } from "../scripts/gcal.mjs";
 
@@ -163,5 +164,32 @@ describe("deadlineUtils.ts + lib.mjs – terminy dokumentów i przypomnienia", (
     assert.equal(hasWork([], [], "2026-12-07", dlAlready14), true);
     const r2 = plan({ shopping: [], tasks: [], deadlines: dlAlready14, devices, names: {}, today: "2026-12-07", nowMs: 0 });
     assert.deepEqual(r2.deadlinePatches, [{ id: "d1", patch: { remindedStage: "2026-12-10:3" } }]);
+  });
+});
+
+describe("foodUtils.ts – przepisy, Open Food Facts i tydzień posiłków", () => {
+  it("wylicza poniedziałek tygodnia (także gdy dziś jest niedziela)", () => {
+    assert.equal(mondayOfWeek("2026-12-01"), "2026-11-30"); // wtorek -> poniedziałek
+    assert.equal(mondayOfWeek("2026-12-06"), "2026-11-30"); // niedziela -> ten sam poniedziałek
+    assert.equal(mondayOfWeek("2026-11-30"), "2026-11-30"); // poniedziałek -> bez zmian
+  });
+
+  it("wyciąga kcal/100g z Open Food Facts (bezpośrednio i z kJ) oraz liczy porcję", () => {
+    assert.equal(extractKcalPer100g({ "energy-kcal_100g": 354.4 }), 354);
+    assert.equal(extractKcalPer100g({ energy_100g: 418.4 }), 100);
+    assert.equal(extractKcalPer100g({}), null);
+    assert.equal(kcalPerServing(2320, 4), 580);
+    assert.equal(kcalPerServing(null, 4), null);
+  });
+
+  it("parsuje składniki do kategoryzacji i etykiety zakupowej", () => {
+    assert.deepEqual(parseIngredientLine("Makaron penne — 400 g"), {
+      baseName: "makaron penne",
+      shopLabel: "Makaron penne (400 g)",
+    });
+    assert.deepEqual(parseIngredientLine("- Świeża bazylia"), {
+      baseName: "świeża bazylia",
+      shopLabel: "Świeża bazylia",
+    });
   });
 });

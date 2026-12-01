@@ -3,6 +3,9 @@ import { email, useSession } from "./session";
 import { completeTask, dueInfo, repeatLabel, Task } from "./Tasks";
 import { Deadline } from "./Deadlines";
 import { deadlineBadge, deadlineDaysLeft } from "./deadlineUtils";
+import { MealPlanEntry } from "./Food";
+import { Recipe } from "./Recipes";
+import { kcalPerServing } from "./foodUtils";
 import {
   addDays,
   CalEvent,
@@ -13,7 +16,7 @@ import {
   useCalendarSettings,
 } from "./calendarData";
 
-type NavTarget = "shopping" | "tasks" | "calendar" | "deadlines" | "settings";
+type NavTarget = "shopping" | "tasks" | "calendar" | "deadlines" | "food" | "settings";
 type ShopItem = { name: string; done: boolean };
 
 export default function Today({ onNavigate }: { onNavigate: (tab: NavTarget) => void }) {
@@ -21,6 +24,8 @@ export default function Today({ onNavigate }: { onNavigate: (tab: NavTarget) => 
   const tasks = useCollection<Task>("tasks");
   const shopping = useCollection<ShopItem>("shopping");
   const deadlines = useCollection<Deadline>("deadlines");
+  const mealplans = useCollection<MealPlanEntry>("mealplan");
+  const recipes = useCollection<Recipe>("recipes");
   const members = useMembers();
   const calCfg = useCalendarSettings();
   const feed = useCalendarFeed();
@@ -35,6 +40,12 @@ export default function Today({ onNavigate }: { onNavigate: (tab: NavTarget) => 
   const multiCal = (calCfg.sources?.length ?? 0) > 1;
   const todayEvents = eventsForDay(feed.events, todayYmd);
   const tomorrowEvents = eventsForDay(feed.events, tomorrowYmd);
+
+  // Dzisiejszy obiad z planu posiłków.
+  const todayPlan = mealplans.find((p) => p.id === todayYmd);
+  const todayRecipe = todayPlan?.recipeId ? recipes.find((r) => r.id === todayPlan.recipeId) : undefined;
+  const dinnerTitle = todayRecipe?.title ?? todayPlan?.customTitle ?? "";
+  const dinnerKcal = todayRecipe ? kcalPerServing(todayRecipe.totalKcal, todayRecipe.servings) : null;
 
   // Zbliżające się terminy dokumentów/umów (<= 30 dni lub po terminie).
   const soonDeadlines = deadlines
@@ -58,6 +69,23 @@ export default function Today({ onNavigate }: { onNavigate: (tab: NavTarget) => 
           <span>Lista zakupów: <b>{shopLeft}</b> do kupienia</span>
           <span aria-hidden>→</span>
         </button>
+      )}
+
+      {dinnerTitle && (
+        <section>
+          <div className="sec-head">
+            <h2>Obiad dziś</h2>
+            <button className="link-btn" onClick={() => onNavigate("food")}>Plan →</button>
+          </div>
+          <ul className="list">
+            <li>
+              <span className="grow">
+                <b>{dinnerTitle}</b>
+                {dinnerKcal && <small>~{dinnerKcal} kcal / porcję</small>}
+              </span>
+            </li>
+          </ul>
+        </section>
       )}
 
       <section>
