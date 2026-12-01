@@ -4,6 +4,7 @@ import { db } from "./firebase";
 import { email, logout, Member, useSession } from "./session";
 import { disablePush, enablePush, pushEnabledHere, pushSupported, setPref, usePrefs } from "./push";
 import { CalSource, useCalendarFeed, useCalendarSettings } from "./calendarData";
+import { downloadBackupJson } from "./backup";
 
 const PALETTE = ["#0f766e", "#c2410c", "#4338ca", "#be185d", "#4d7c0f", "#a16207", "#0369a1"];
 
@@ -66,6 +67,7 @@ export default function Settings() {
             </form>
           </section>
           <CalendarSettings />
+          <BackupSection uid={s.user.uid} />
         </>
       )}
       <Push />
@@ -219,6 +221,40 @@ function Push() {
           </button>
         </>
       )}
+      {err && <p className="err" role="alert">{err}</p>}
+    </section>
+  );
+}
+
+function BackupSection({ uid }: { uid: string }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  async function runExport() {
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await downloadBackupJson(uid);
+      setMsg(`Pobrano plik ${res.filename} (${res.totalDocs} wpisów).`);
+    } catch {
+      setErr("Nie udało się wygenerować kopii zapasowej. Sprawdź połączenie z internetem.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <h2>Kopia zapasowa (JSON)</h2>
+      <p className="help-text">
+        Pobiera pełny zrzut danych domu (domownicy, zakupy, zadania, terminy, notatki, przepisy, plan posiłków i ustawienia) do jednego pliku <code>.json</code>.
+      </p>
+      <button type="button" className="btn" disabled={busy} onClick={runExport}>
+        {busy ? "Przygotowywanie pliku…" : "Pobierz kopię JSON"}
+      </button>
+      {msg && <p className="ok-msg">{msg}</p>}
       {err && <p className="err" role="alert">{err}</p>}
     </section>
   );

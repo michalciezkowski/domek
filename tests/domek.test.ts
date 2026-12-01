@@ -4,6 +4,7 @@ import { catKey, guess } from "../src/categories.ts";
 import { canCompleteTask, canDeleteTask } from "../src/taskRules.ts";
 import { addYearsYmd, deadlineBadge } from "../src/deadlineUtils.ts";
 import { extractKcalPer100g, kcalPerServing, mondayOfWeek, parseIngredientLine } from "../src/foodUtils.ts";
+import { buildBackupPayload, serializeValue } from "../src/backupUtils.ts";
 import { clip, hasWork, plan, quiet, warsawNow } from "../scripts/lib.mjs";
 import { minusOneDay, normalizeEvents, sortEvents } from "../scripts/gcal.mjs";
 
@@ -191,5 +192,32 @@ describe("foodUtils.ts – przepisy, Open Food Facts i tydzień posiłków", () 
       baseName: "świeża bazylia",
       shopLabel: "Świeża bazylia",
     });
+  });
+});
+
+describe("backupUtils.ts – eksport kopii zapasowej JSON", () => {
+  it("zamienia obiekty Firestore Timestamp na czytelny ISO 8601 i liczy dokumenty", () => {
+    const fakeTimestamp = { toDate: () => new Date("2026-12-01T07:30:00.000Z") };
+    assert.deepEqual(serializeValue({ a: 1, ts: fakeTimestamp, arr: [fakeTimestamp] }), {
+      a: 1,
+      ts: "2026-12-01T07:30:00.000Z",
+      arr: ["2026-12-01T07:30:00.000Z"],
+    });
+
+    const backup = buildBackupPayload(
+      {
+        notes: [
+          { id: "n2", data: { title: "B", updatedAt: fakeTimestamp } },
+          { id: "n1", data: { title: "A" } },
+        ],
+      },
+      "2026-12-01T07:45:00.000Z"
+    );
+    assert.equal(backup.version, "1.0.0");
+    assert.equal(backup.totalDocs, 2);
+    assert.deepEqual(backup.collections.notes, [
+      { id: "n1", title: "A" },
+      { id: "n2", title: "B", updatedAt: "2026-12-01T07:30:00.000Z" },
+    ]);
   });
 });
